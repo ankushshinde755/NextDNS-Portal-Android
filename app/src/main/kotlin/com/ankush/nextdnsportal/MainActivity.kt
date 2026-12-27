@@ -10,6 +10,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Typeface
@@ -17,6 +18,7 @@ import android.graphics.drawable.GradientDrawable
 import android.hardware.biometrics.BiometricManager
 import android.hardware.biometrics.BiometricPrompt
 import android.net.Uri
+import android.net.http.SslError
 import android.os.Build
 import android.os.Bundle
 import android.os.CancellationSignal
@@ -33,6 +35,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
+import android.view.WindowInsetsController
 import android.view.WindowManager
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
@@ -52,7 +55,8 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
-import android.net.http.SslError
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 import java.nio.charset.StandardCharsets
 import java.security.KeyStore
 import java.util.Locale
@@ -69,6 +73,7 @@ class MainActivity : Activity() {
     private lateinit var webView: WebView
     private lateinit var progressBar: ProgressBar
     private lateinit var topBar: LinearLayout
+    private lateinit var bottomDockContainer: LinearLayout
     private lateinit var bottomScroll: HorizontalScrollView
     private lateinit var profileChip: TextView
     private lateinit var desktopBtn: TextView
@@ -76,6 +81,9 @@ class MainActivity : Activity() {
     private lateinit var toggleHudBtn: TextView
     private lateinit var lockOverlay: LinearLayout
     private lateinit var lockStatusText: TextView
+
+    private val tabButtons = mutableMapOf<String, TextView>()
+    private var activeTabSlug: String = ""
 
     private lateinit var prefs: SharedPreferences
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
@@ -86,9 +94,10 @@ class MainActivity : Activity() {
     private var isUnlocked = false
     private var isAuthInProgress = false
     private var biometricCancelSignal: CancellationSignal? = null
+    private var backCallback: OnBackInvokedCallback? = null
     private val mainHandler = Handler(Looper.getMainLooper())
 
-    private val profilePattern = Pattern.compile("^/([a-zA-Z0-9]{6})(?:/|$)")
+    private val profilePattern = Pattern.compile("^/([a-zA-Z0-9]{6})(?:/([^/?#]+))?")
     private val mobileUserAgent =
         "Mozilla/5.0 (Linux; Android 15; Pixel 9 Pro) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
     private val desktopUserAgent =
@@ -118,8 +127,7 @@ class MainActivity : Activity() {
             WindowManager.LayoutParams.FLAG_SECURE,
             WindowManager.LayoutParams.FLAG_SECURE
         )
-        window.statusBarColor = Color.parseColor("#0B0F17")
-        window.navigationBarColor = Color.parseColor("#0B0F17")
+        configureSystemBars()
 
         ensureHardwareKey()
         prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -132,12 +140,52 @@ class MainActivity : Activity() {
 
         buildUi()
         configureWebView()
+        registerBackNavigation()
 
         if (isBiometricLockEnabled()) {
             showLockScreen(autoPrompt = true)
         } else {
             isUnlocked = true
             startForegroundWebSession()
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun configureSystemBars() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            window.statusBarColor = Color.parseColor("#090D16")
+            window.navigationBarColor = Color.parseColor("#0D1320")
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.decorView.windowInsetsController?.setSystemBarsAppearance(
+                0,
+                WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                    WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            )
+        }
+    }
+
+    private fun registerBackNavigation() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            backCallback = OnBackInvokedCallback {
+                handleBackAction()
+            }
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(
+                OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+                backCallback!!
+            )
+        }
+    }
+
+    private fun handleBackAction() {
+        if (!isUnlocked) {
+            moveTaskToBack(true)
+            return
+        }
+        if (::webView.isInitialized && webView.canGoBack()) {
+            webView.goBack()
+        } else {
+            finish()
         }
     }
 
@@ -335,12 +383,12 @@ class MainActivity : Activity() {
 
     private fun buildUi() {
         rootContainer = FrameLayout(this).apply {
-            setBackgroundColor(Color.parseColor("#0B0F17"))
+            setBackgroundColor(Color.parseColor("#090D16"))
         }
 
         mainLayout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.parseColor("#0B0F17"))
+            setBackgroundColor(Color.parseColor("#090D16"))
         }
 
         rootContainer.setOnApplyWindowInsetsListener { v, insets ->
@@ -351,30 +399,42 @@ class MainActivity : Activity() {
             insets
         }
 
+        // --- TOP COMMAND BAR ---
         topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setBackgroundColor(Color.parseColor("#111827"))
-            setPadding(dp(10), dp(8), dp(10), dp(8))
+            setBackgroundColor(Color.parseColor("#0D1320"))
+            setPadding(dp(12), dp(9), dp(10), dp(9))
+        }
+
+        val brandDot = TextView(this).apply {
+            text = "●"
+            textSize = 11f
+            setTextColor(Color.parseColor("#38BDF8"))
+            setPadding(0, 0, dp(5), 0)
         }
 
         val titleText = TextView(this).apply {
             text = "NextDNS"
-            setTextColor(Color.WHITE)
+            setTextColor(Color.parseColor("#F8FAFC"))
             textSize = 15f
             setTypeface(null, Typeface.BOLD)
-            setPadding(0, 0, dp(6), 0)
+            setPadding(0, 0, dp(8), 0)
             setOnClickListener {
-                if (isUnlocked) webView.loadUrl(BASE_URL)
+                if (isUnlocked) {
+                    activeTabSlug = ""
+                    updateTabHighlight()
+                    webView.loadUrl(BASE_URL)
+                }
             }
         }
 
         profileChip = TextView(this).apply {
             textSize = 11f
             setTypeface(Typeface.MONOSPACE, Typeface.BOLD)
-            setTextColor(Color.parseColor("#93C5FD"))
-            background = pillDrawable("#1E3A8A", "#2563EB")
-            setPadding(dp(8), dp(4), dp(8), dp(4))
+            setTextColor(Color.parseColor("#7DD3FC"))
+            background = pillDrawable("#172554", "#2563EB", 10)
+            setPadding(dp(9), dp(4), dp(9), dp(4))
             setOnClickListener {
                 if (!isUnlocked) return@setOnClickListener
                 if (detectedProfileId != null) {
@@ -394,46 +454,49 @@ class MainActivity : Activity() {
             layoutParams = LinearLayout.LayoutParams(0, 1, 1f)
         }
 
-        val quickAddBtn = createTopAction("Add", "#065F46", "#10B981") {
+        val quickAddBtn = createTopAction("+ Rule", "#064E3B", "#10B981") {
             if (isUnlocked) showQuickDomainDialog()
         }
 
-        val dnsBtn = createTopAction("DNS", "#1F2937", "#374151") {
+        val dnsBtn = createTopAction("DNS", "#1E293B", "#334155") {
             if (!isUnlocked) return@createTopAction
             val id = detectedProfileId
             if (id != null) {
                 copySensitiveText("NextDNS Hostname", "$id.dns.nextdns.io")
                 Toast.makeText(this, "Copied $id.dns.nextdns.io", Toast.LENGTH_SHORT).show()
             } else {
-                Toast.makeText(this, "Open a profile first to copy DNS host", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Select a profile first to copy DNS host", Toast.LENGTH_SHORT).show()
             }
             openPrivateDnsSettings()
         }
 
-        val vaultBtn = createTopAction("Vault", "#1F2937", "#374151") {
+        val vaultBtn = createTopAction("Vault", "#1E293B", "#334155") {
             if (isUnlocked) showVaultDialog()
         }
 
-        val reloadBtn = createTopAction("↻", "#1F2937", "#374151") {
+        val reloadBtn = createTopAction("↻", "#1E293B", "#334155") {
             if (isUnlocked) webView.reload()
         }
 
+        topBar.addView(brandDot)
         topBar.addView(titleText)
         topBar.addView(profileChip)
         topBar.addView(spacer)
         topBar.addView(quickAddBtn)
-        topBar.addView(marginLeft(dnsBtn, 4))
-        topBar.addView(marginLeft(vaultBtn, 4))
-        topBar.addView(marginLeft(reloadBtn, 4))
+        topBar.addView(marginLeft(dnsBtn, 5))
+        topBar.addView(marginLeft(vaultBtn, 5))
+        topBar.addView(marginLeft(reloadBtn, 5))
+
+        val topDivider = View(this).apply {
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1))
+            setBackgroundColor(Color.parseColor("#1E293B"))
+        }
 
         progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(2))
             max = 100
             visibility = View.GONE
-            progressDrawable.setColorFilter(
-                Color.parseColor("#007AFF"),
-                android.graphics.PorterDuff.Mode.SRC_IN
-            )
+            progressTintList = ColorStateList.valueOf(Color.parseColor("#38BDF8"))
         }
 
         val webContainer = FrameLayout(this).apply {
@@ -445,14 +508,14 @@ class MainActivity : Activity() {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
-            setBackgroundColor(Color.parseColor("#0B0F17"))
+            setBackgroundColor(Color.parseColor("#090D16"))
         }
 
         toggleHudBtn = TextView(this).apply {
             text = "▲"
             textSize = 11f
-            setTextColor(Color.parseColor("#E5E7EB"))
-            background = pillDrawable("#CC111827", "#374151")
+            setTextColor(Color.parseColor("#CBD5E1"))
+            background = pillDrawable("#D90D1320", "#334155", 10)
             setPadding(dp(10), dp(5), dp(10), dp(5))
             val lp = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -468,10 +531,20 @@ class MainActivity : Activity() {
         webContainer.addView(webView)
         webContainer.addView(toggleHudBtn)
 
+        // --- TWO-TIER BOTTOM NAVIGATION DOCK ---
+        bottomDockContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.parseColor("#0D1320"))
+        }
+
+        val bottomDivider = View(this).apply {
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1))
+            setBackgroundColor(Color.parseColor("#1E293B"))
+        }
+
         bottomScroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
-            setBackgroundColor(Color.parseColor("#111827"))
-            setPadding(dp(6), dp(6), dp(6), dp(6))
+            setPadding(dp(8), dp(7), dp(8), dp(5))
         }
 
         val navRow = LinearLayout(this).apply {
@@ -492,25 +565,42 @@ class MainActivity : Activity() {
             "Settings" to "settings"
         )
 
+        tabButtons.clear()
         for ((label, slug) in tabs) {
             val tabBtn = TextView(this).apply {
                 text = label
                 textSize = 12f
                 setTypeface(null, Typeface.BOLD)
-                setTextColor(Color.parseColor("#E5E7EB"))
-                background = pillDrawable("#1F2937", "#374151")
-                setPadding(dp(11), dp(6), dp(11), dp(6))
+                setPadding(dp(12), dp(6), dp(12), dp(6))
                 setOnClickListener {
                     if (isUnlocked) navigateToProfileSection(slug)
                 }
             }
+            tabButtons[slug] = tabBtn
             navRow.addView(marginRight(tabBtn, 6))
+        }
+        updateTabHighlight()
+        bottomScroll.addView(navRow)
+
+        val utilityRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(8), dp(2), dp(8), dp(7))
+        }
+
+        val backPageBtn = createUtilityPill("◀ Back", "#1E293B", "#334155", "#CBD5E1") {
+            if (!isUnlocked) return@createUtilityPill
+            if (webView.canGoBack()) {
+                webView.goBack()
+            } else {
+                Toast.makeText(this, "At first page", Toast.LENGTH_SHORT).show()
+            }
         }
 
         desktopBtn = TextView(this).apply {
-            textSize = 12f
+            textSize = 11f
             setTypeface(null, Typeface.BOLD)
-            setPadding(dp(11), dp(6), dp(11), dp(6))
+            setPadding(dp(10), dp(5), dp(10), dp(5))
             setOnClickListener {
                 if (!isUnlocked) return@setOnClickListener
                 isDesktopMode = !isDesktopMode
@@ -521,12 +611,11 @@ class MainActivity : Activity() {
             }
         }
         updateDesktopButton()
-        navRow.addView(marginRight(desktopBtn, 6))
 
         lockToggleBtn = TextView(this).apply {
-            textSize = 12f
+            textSize = 11f
             setTypeface(null, Typeface.BOLD)
-            setPadding(dp(11), dp(6), dp(11), dp(6))
+            setPadding(dp(10), dp(5), dp(10), dp(5))
             setOnClickListener {
                 val next = !isBiometricLockEnabled()
                 prefs.edit().putBoolean(KEY_BIOMETRIC_ENABLED, next).apply()
@@ -539,19 +628,38 @@ class MainActivity : Activity() {
             }
         }
         updateLockToggleButton()
-        navRow.addView(lockToggleBtn)
 
-        bottomScroll.addView(navRow)
+        val utilSpacer = View(this).apply {
+            layoutParams = LinearLayout.LayoutParams(0, 1, 1f)
+        }
+
+        val scrollTopBtn = createUtilityPill("↑ Top", "#1E293B", "#334155", "#CBD5E1") {
+            if (isUnlocked) {
+                webView.evaluateJavascript("window.scrollTo({top: 0, behavior: 'smooth'});", null)
+            }
+        }
+
+        utilityRow.addView(marginRight(backPageBtn, 6))
+        utilityRow.addView(marginRight(desktopBtn, 6))
+        utilityRow.addView(lockToggleBtn)
+        utilityRow.addView(utilSpacer)
+        utilityRow.addView(scrollTopBtn)
+
+        bottomDockContainer.addView(bottomDivider)
+        bottomDockContainer.addView(bottomScroll)
+        bottomDockContainer.addView(utilityRow)
 
         mainLayout.addView(topBar)
+        mainLayout.addView(topDivider)
         mainLayout.addView(progressBar)
         mainLayout.addView(webContainer)
-        mainLayout.addView(bottomScroll)
+        mainLayout.addView(bottomDockContainer)
 
+        // --- LOCK SCREEN OVERLAY ---
         lockOverlay = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setBackgroundColor(Color.parseColor("#0B0F17"))
+            setBackgroundColor(Color.parseColor("#090D16"))
             setPadding(dp(28), dp(28), dp(28), dp(28))
             visibility = View.GONE
             isClickable = true
@@ -559,15 +667,15 @@ class MainActivity : Activity() {
         }
 
         val shieldBadge = TextView(this).apply {
-            text = "🔒"
-            textSize = 40f
+            text = "🛡️"
+            textSize = 44f
             gravity = Gravity.CENTER
             setPadding(0, 0, 0, dp(12))
         }
 
         val lockTitle = TextView(this).apply {
             text = "NextDNS Portal Locked"
-            setTextColor(Color.WHITE)
+            setTextColor(Color.parseColor("#F8FAFC"))
             textSize = 20f
             setTypeface(null, Typeface.BOLD)
             gravity = Gravity.CENTER
@@ -575,7 +683,7 @@ class MainActivity : Activity() {
 
         lockStatusText = TextView(this).apply {
             text = "Verify fingerprint or device PIN to unlock"
-            setTextColor(Color.parseColor("#9CA3AF"))
+            setTextColor(Color.parseColor("#94A3B8"))
             textSize = 13f
             gravity = Gravity.CENTER
             setPadding(0, dp(8), 0, dp(24))
@@ -584,7 +692,7 @@ class MainActivity : Activity() {
         val unlockBtn = Button(this).apply {
             text = "Unlock with Fingerprint"
             setTextColor(Color.WHITE)
-            background = pillDrawable("#007AFF", "#3B82F6")
+            background = pillDrawable("#2563EB", "#3B82F6", 12)
             setPadding(dp(24), dp(12), dp(24), dp(12))
             setOnClickListener { triggerBiometricPrompt() }
         }
@@ -610,7 +718,6 @@ class MainActivity : Activity() {
         webView.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
-            databaseEnabled = true
             useWideViewPort = true
             loadWithOverviewMode = true
             builtInZoomControls = true
@@ -624,7 +731,6 @@ class MainActivity : Activity() {
             allowUniversalAccessFromFileURLs = false
             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             cacheMode = WebSettings.LOAD_DEFAULT
-            saveFormData = false
             blockNetworkLoads = true
         }
         applyDesktopMode()
@@ -816,15 +922,24 @@ class MainActivity : Activity() {
                 saveEncryptedPref(KEY_ENC_LAST_URL, url)
             }
 
+            if (path == "/" || path.isEmpty()) {
+                activeTabSlug = ""
+                updateTabHighlight()
+                return
+            }
+
             val matcher = profilePattern.matcher(path)
             if (matcher.find()) {
                 val id = matcher.group(1)?.lowercase(Locale.US)
+                val section = matcher.group(2)?.lowercase(Locale.US) ?: "setup"
                 if (!id.isNullOrBlank() && id != "signin" && id != "signup") {
                     recordProfileId(id)
                     if (id != detectedProfileId) {
                         detectedProfileId = id
                         saveEncryptedPref(KEY_ENC_PROFILE_ID, id)
                     }
+                    activeTabSlug = section
+                    updateTabHighlight()
                     updateProfileChip()
                 }
             }
@@ -833,20 +948,57 @@ class MainActivity : Activity() {
     }
 
     private fun navigateToProfileSection(slug: String) {
+        activeTabSlug = slug
+        updateTabHighlight()
+
         if (slug.isEmpty()) {
             webView.loadUrl(BASE_URL)
             return
         }
+
         val id = detectedProfileId
-        if (id != null) {
-            webView.loadUrl("https://my.nextdns.io/$id/$slug")
-        } else {
+        if (id == null) {
             Toast.makeText(
                 this,
                 "Select a profile first (or tap 'Set ID' at top)",
                 Toast.LENGTH_SHORT
             ).show()
             webView.loadUrl(BASE_URL)
+            return
+        }
+
+        val targetUrl = "https://my.nextdns.io/$id/$slug"
+        val currentUrl = webView.url ?: ""
+
+        if (currentUrl.startsWith("https://my.nextdns.io/$id")) {
+            val js = """
+                (function() {
+                    var targetPath = '/$id/$slug';
+                    var link = document.querySelector('a[href="' + targetPath + '"]');
+                    if (link) {
+                        link.click();
+                        return 'clicked';
+                    }
+                    window.location.assign('https://my.nextdns.io' + targetPath);
+                    return 'assigned';
+                })();
+            """.trimIndent()
+            webView.evaluateJavascript(js, null)
+        } else {
+            webView.loadUrl(targetUrl)
+        }
+    }
+
+    private fun updateTabHighlight() {
+        for ((slug, btn) in tabButtons) {
+            val isSelected = slug == activeTabSlug
+            if (isSelected) {
+                btn.setTextColor(Color.WHITE)
+                btn.background = pillDrawable("#2563EB", "#60A5FA", 10)
+            } else {
+                btn.setTextColor(Color.parseColor("#CBD5E1"))
+                btn.background = pillDrawable("#1E293B", "#334155", 10)
+            }
         }
     }
 
@@ -873,7 +1025,8 @@ class MainActivity : Activity() {
                     recordProfileId(chosen)
                     saveEncryptedPref(KEY_ENC_PROFILE_ID, chosen)
                     updateProfileChip()
-                    webView.loadUrl("https://my.nextdns.io/$chosen/setup")
+                    val destSlug = if (activeTabSlug.isNotEmpty()) activeTabSlug else "setup"
+                    webView.loadUrl("https://my.nextdns.io/$chosen/$destSlug")
                 }
             }
             .setNeutralButton("Copy Active ID") { _, _ ->
@@ -947,6 +1100,8 @@ class MainActivity : Activity() {
     }
 
     private fun submitDomainToList(profileId: String, listSlug: String, domain: String) {
+        activeTabSlug = listSlug
+        updateTabHighlight()
         webView.loadUrl("https://my.nextdns.io/$profileId/$listSlug")
         val domainB64 = Base64.encodeToString(domain.toByteArray(StandardCharsets.UTF_8), Base64.NO_WRAP)
         mainHandler.postDelayed({
@@ -993,25 +1148,25 @@ class MainActivity : Activity() {
 
     private fun updateDesktopButton() {
         if (isDesktopMode) {
-            desktopBtn.text = "Desktop: ON"
+            desktopBtn.text = "🖥 Desktop: ON"
             desktopBtn.setTextColor(Color.WHITE)
-            desktopBtn.background = pillDrawable("#007AFF", "#3B82F6")
+            desktopBtn.background = pillDrawable("#2563EB", "#60A5FA", 8)
         } else {
-            desktopBtn.text = "Desktop: OFF"
-            desktopBtn.setTextColor(Color.parseColor("#9CA3AF"))
-            desktopBtn.background = pillDrawable("#1F2937", "#374151")
+            desktopBtn.text = "🖥 Desktop: OFF"
+            desktopBtn.setTextColor(Color.parseColor("#94A3B8"))
+            desktopBtn.background = pillDrawable("#1E293B", "#334155", 8)
         }
     }
 
     private fun updateLockToggleButton() {
         if (isBiometricLockEnabled()) {
-            lockToggleBtn.text = "Lock: ON"
+            lockToggleBtn.text = "🔒 Lock: ON"
             lockToggleBtn.setTextColor(Color.parseColor("#A7F3D0"))
-            lockToggleBtn.background = pillDrawable("#065F46", "#10B981")
+            lockToggleBtn.background = pillDrawable("#064E3B", "#10B981", 8)
         } else {
-            lockToggleBtn.text = "Lock: OFF"
-            lockToggleBtn.setTextColor(Color.parseColor("#9CA3AF"))
-            lockToggleBtn.background = pillDrawable("#1F2937", "#374151")
+            lockToggleBtn.text = "🔓 Lock: OFF"
+            lockToggleBtn.setTextColor(Color.parseColor("#94A3B8"))
+            lockToggleBtn.background = pillDrawable("#1E293B", "#334155", 8)
         }
     }
 
@@ -1019,7 +1174,7 @@ class MainActivity : Activity() {
         isHudCollapsed = !isHudCollapsed
         val vis = if (isHudCollapsed) View.GONE else View.VISIBLE
         topBar.visibility = vis
-        bottomScroll.visibility = vis
+        bottomDockContainer.visibility = vis
         toggleHudBtn.text = if (isHudCollapsed) "▼" else "▲"
     }
 
@@ -1070,6 +1225,8 @@ class MainActivity : Activity() {
                 webView.clearHistory()
                 prefs.edit().clear().apply()
                 detectedProfileId = null
+                activeTabSlug = ""
+                updateTabHighlight()
                 updateProfileChip()
                 updateLockToggleButton()
                 webView.loadUrl(BASE_URL)
@@ -1143,17 +1300,35 @@ class MainActivity : Activity() {
             text = label
             textSize = 11f
             setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.WHITE)
-            background = pillDrawable(fillHex, strokeHex)
-            setPadding(dp(8), dp(5), dp(8), dp(5))
+            setTextColor(Color.parseColor("#F8FAFC"))
+            background = pillDrawable(fillHex, strokeHex, 8)
+            setPadding(dp(9), dp(5), dp(9), dp(5))
             setOnClickListener { onClick() }
         }
     }
 
-    private fun pillDrawable(fillHex: String, strokeHex: String): GradientDrawable {
+    private fun createUtilityPill(
+        label: String,
+        fillHex: String,
+        strokeHex: String,
+        textHex: String,
+        onClick: () -> Unit
+    ): TextView {
+        return TextView(this).apply {
+            text = label
+            textSize = 11f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor(textHex))
+            background = pillDrawable(fillHex, strokeHex, 8)
+            setPadding(dp(10), dp(5), dp(10), dp(5))
+            setOnClickListener { onClick() }
+        }
+    }
+
+    private fun pillDrawable(fillHex: String, strokeHex: String, radiusDp: Int = 8): GradientDrawable {
         return GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
-            cornerRadius = dp(8).toFloat()
+            cornerRadius = dp(radiusDp).toFloat()
             setColor(Color.parseColor(fillHex))
             setStroke(dp(1), Color.parseColor(strokeHex))
         }
@@ -1188,13 +1363,10 @@ class MainActivity : Activity() {
     }
 
     @Deprecated("Deprecated in Java")
+    @Suppress("DEPRECATION")
     override fun onBackPressed() {
-        if (!isUnlocked) {
-            moveTaskToBack(true)
-            return
-        }
-        if (webView.canGoBack()) {
-            webView.goBack()
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            handleBackAction()
         } else {
             super.onBackPressed()
         }
@@ -1226,6 +1398,9 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && backCallback != null) {
+            onBackInvokedDispatcher.unregisterOnBackInvokedCallback(backCallback!!)
+        }
         biometricCancelSignal?.cancel()
         if (::webView.isInitialized) {
             webView.stopLoading()
