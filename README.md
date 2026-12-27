@@ -2,7 +2,7 @@
 
 [![GitHub Release](https://img.shields.io/github/v/release/ankushshinde755/NextDNS-Portal-Android?style=for-the-badge&color=007AFF&label=Release)](https://github.com/ankushshinde755/NextDNS-Portal-Android/releases/latest)
 [![APK Size](https://img.shields.io/badge/Release%20APK-49.4%20KB-00C853?style=for-the-badge&logo=android&logoColor=white)](https://github.com/ankushshinde755/NextDNS-Portal-Android/releases/download/v1.0.0/NextDNS-Portal-v1.0.0.apk)
-[![Obtainium](https://img.shields.io/badge/Get%20it%20on-Obtainium-673AB7?style=for-the-badge)](https://apps.obtainium.imdev.dev/redirect?r=obtainium://add/https://github.com/ankushshinde755/NextDNS-Portal-Android)
+[![Obtainium](https://img.shields.io/badge/Get%20it%20on-Obtainium-673AB7?style=for-the-badge)](https://apps.obtainium.imranr.dev/redirect?r=obtainium%3A%2F%2Fapp%2F%7B%22id%22%3A%22com.ankush.nextdnsportal%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fankushshinde755%2FNextDNS-Portal-Android%22%2C%22author%22%3A%22ankushshinde755%22%2C%22name%22%3A%22NextDNS%20Portal%22%7D)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge)](https://github.com/ankushshinde755/NextDNS-Portal-Android/blob/main/LICENSE)
 
 An ultra-lightweight (**49.4 KB**), privacy-first native Android client for [NextDNS](https://my.nextdns.io) built purely on the standard Android SDK with zero third-party dependencies.
@@ -13,7 +13,7 @@ An ultra-lightweight (**49.4 KB**), privacy-first native Android client for [Nex
 
 ## Key Features
 
-- **Ultra-Compact Footprint (~49.4 KB):** Built using pure native `android.*` APIs and Android's system WebView—no Jetpack Compose, AndroidX, or bloated third-party libraries.
+- **Ultra-Compact Footprint (~49.4 KB):** Built using pure native `android.*` APIs and Android's system WebViewâ€”no Jetpack Compose, AndroidX, or bloated third-party libraries.
 - **Persistent Login & Encrypted Credential Vault:** Keeps your NextDNS session active across restarts via hardened `CookieManager` persistence, backed by an optional auto-fill vault.
 - **Auto Profile ID Detection & 1-Tap Private DNS Copy:** Automatically parses your 6-character profile ID (`my.nextdns.io/<id>`), copies `<id>.dns.nextdns.io` with Android 13+ sensitive clipboard masking, and opens Android's Private DNS settings in one tap.
 - **Instant Tab Dock:** Fast bottom navigation bar for **Profiles**, **Setup**, **Security**, **Privacy**, **Parental**, **Denylist**, **Allowlist**, **Analytics**, **Logs**, and **Settings**.
@@ -38,8 +38,8 @@ An ultra-lightweight (**49.4 KB**), privacy-first native Android client for [Nex
 2. Open the downloaded APK on your Android 8.0+ (API 26+) device and confirm installation.
 
 ### Option 2: Automatic Updates via Obtainium
-1. Open **Obtainium** on your Android device (or tap the **Get it on Obtainium** badge above).
-2. Tap **Add App** and paste:
+1. Tap the **[Get it on Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium%3A%2F%2Fapp%2F%7B%22id%22%3A%22com.ankush.nextdnsportal%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fankushshinde755%2FNextDNS-Portal-Android%22%2C%22author%22%3A%22ankushshinde755%22%2C%22name%22%3A%22NextDNS%20Portal%22%7D)** badge above (or open **Obtainium** â†’ **Add App**).
+2. Paste the repository URL:
    ```text
    https://github.com/ankushshinde755/NextDNS-Portal-Android
    ```
@@ -50,20 +50,20 @@ An ultra-lightweight (**49.4 KB**), privacy-first native Android client for [Nex
 
 ```text
 NextDNS-Portal-Android/
-├── app/
-│   ├── src/main/
-│   │   ├── kotlin/com/ankush/nextdnsportal/MainActivity.kt
-│   │   ├── res/
-│   │   │   ├── drawable/ic_launcher_foreground.xml
-│   │   │   ├── mipmap-anydpi-v26/
-│   │   │   ├── values/
-│   │   │   └── xml/data_extraction_rules.xml
-│   │   └── AndroidManifest.xml
-│   ├── module.toml
-│   └── proguard-rules.pro
-├── .gitignore
-├── LICENSE
-└── README.md
+â”œâ”€â”€ app/
+â”‚   â”œâ”€â”€ src/main/
+â”‚   â”‚   â”œâ”€â”€ kotlin/com/ankush/nextdnsportal/MainActivity.kt
+â”‚   â”‚   â”œâ”€â”€ res/
+â”‚   â”‚   â”‚   â”œâ”€â”€ drawable/ic_launcher_foreground.xml
+â”‚   â”‚   â”‚   â”œâ”€â”€ mipmap-anydpi-v26/
+â”‚   â”‚   â”‚   â”œâ”€â”€ values/
+â”‚   â”‚   â”‚   â””â”€â”€ xml/data_extraction_rules.xml
+â”‚   â”‚   â””â”€â”€ AndroidManifest.xml
+â”‚   â”œâ”€â”€ module.toml
+â”‚   â””â”€â”€ proguard-rules.pro
+â”œâ”€â”€ .gitignore
+â”œâ”€â”€ LICENSE
+â””â”€â”€ README.md
 ```
 
 ---
@@ -77,11 +77,11 @@ Designed for on-device compilation with **CodeAssist** (or any Gradle/TOML Andro
    git clone https://github.com/ankushshinde755/NextDNS-Portal-Android.git
    ```
 2. Open the project in **CodeAssist**.
-3. Configure your signing keystore under **Project Settings → Build → release** with R8 minification and resource shrinking enabled.
+3. Configure your signing keystore under **Project Settings â†’ Build â†’ release** with R8 minification and resource shrinking enabled.
 4. Run **Assemble Release** to generate the signed APK.
 
 ---
 
 ## License
 
-Released under the [MIT License](https://github.com/ankushshinde755/NextDNS-Portal-Android/blob/main/LICENSE) — Copyright (c) 2026 Ankush Shinde.
+Released under the [MIT License](https://github.com/ankushshinde755/NextDNS-Portal-Android/blob/main/LICENSE) â€” Copyright (c) 2026 Ankush Shinde.
