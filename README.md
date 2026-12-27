@@ -1,13 +1,13 @@
 # NextDNS Portal for Android
 
 [![GitHub Release](https://img.shields.io/github/v/release/ankushshinde755/NextDNS-Portal-Android?style=for-the-badge&color=007AFF&label=Release)](https://github.com/ankushshinde755/NextDNS-Portal-Android/releases/latest)
-[![APK Size](https://img.shields.io/badge/Release%20APK-49.4%20KB-00C853?style=for-the-badge&logo=android&logoColor=white)](https://github.com/ankushshinde755/NextDNS-Portal-Android/releases/download/v1.0.0/NextDNS-Portal-v1.0.0.apk)
+[![APK Size](https://img.shields.io/badge/Release%20APK-~49.4%20KB-00C853?style=for-the-badge&logo=android&logoColor=white)](https://github.com/ankushshinde755/NextDNS-Portal-Android/releases/latest)
 [![Obtainium](https://img.shields.io/badge/Get%20it%20on-Obtainium-673AB7?style=for-the-badge)](https://apps.obtainium.imranr.dev/redirect?r=obtainium%3A%2F%2Fapp%2F%7B%22id%22%3A%22com.ankush.nextdnsportal%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fankushshinde755%2FNextDNS-Portal-Android%22%2C%22author%22%3A%22ankushshinde755%22%2C%22name%22%3A%22NextDNS%20Portal%22%7D)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge)](https://github.com/ankushshinde755/NextDNS-Portal-Android/blob/main/LICENSE)
 
-An ultra-lightweight (**49.4 KB**), privacy-first native Android client for [NextDNS](https://my.nextdns.io) built purely on the standard Android SDK with zero third-party dependencies.
+An ultra-lightweight (**~49.4 KB**), privacy-first native Android client for [NextDNS](https://my.nextdns.io) built purely on the standard Android SDK with zero third-party dependencies.
 
-### [Download NextDNS-Portal-v1.0.0.apk (49.4 KB)](https://github.com/ankushshinde755/NextDNS-Portal-Android/releases/download/v1.0.0/NextDNS-Portal-v1.0.0.apk)
+### [Download Latest Release APK](https://github.com/ankushshinde755/NextDNS-Portal-Android/releases/latest)
 
 ---
 
@@ -34,7 +34,7 @@ An ultra-lightweight (**49.4 KB**), privacy-first native Android client for [Nex
 ## Installation
 
 ### Option 1: Direct APK Download
-1. Download **[NextDNS-Portal-v1.0.0.apk](https://github.com/ankushshinde755/NextDNS-Portal-Android/releases/download/v1.0.0/NextDNS-Portal-v1.0.0.apk)**.
+1. Open the **[Latest GitHub Release](https://github.com/ankushshinde755/NextDNS-Portal-Android/releases/latest)** and download the `.apk` asset.
 2. Open the downloaded APK on your Android 8.0+ (API 26+) device and confirm installation.
 
 ### Option 2: Automatic Updates via Obtainium
